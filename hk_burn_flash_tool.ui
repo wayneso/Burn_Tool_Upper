@@ -53,7 +53,7 @@
    <property name="geometry">
     <rect>
      <x>10</x>
-     <y>40</y>
+     <y>50</y>
      <width>421</width>
      <height>361</height>
     </rect>
@@ -64,7 +64,7 @@
     <rect>
      <x>10</x>
      <y>10</y>
-     <width>621</width>
+     <width>781</width>
      <height>16</height>
     </rect>
    </property>
@@ -72,27 +72,56 @@
     <string>未连接串口</string>
    </property>
   </widget>
-  <widget class="QPushButton" name="sendButton">
+  <widget class="QPushButton" name="eraseButton">
    <property name="geometry">
     <rect>
-     <x>340</x>
-     <y>570</y>
-     <width>91</width>
-     <height>21</height>
+     <x>140</x>
+     <y>450</y>
+     <width>121</width>
+     <height>23</height>
     </rect>
    </property>
    <property name="text">
-    <string>发送</string>
+    <string>擦除芯片</string>
    </property>
   </widget>
-  <widget class="QTextEdit" name="sendTextEdit">
+  <widget class="QPushButton" name="addbinButton">
+   <property name="geometry">
+    <rect>
+     <x>10</x>
+     <y>450</y>
+     <width>121</width>
+     <height>23</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>加载BIN文件</string>
+   </property>
+  </widget>
+  <widget class="QPushButton" name="writetoflashButton">
+   <property name="geometry">
+    <rect>
+     <x>270</x>
+     <y>450</y>
+     <width>121</width>
+     <height>23</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>写入Flash</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="binstatusLabel">
    <property name="geometry">
     <rect>
      <x>10</x>
      <y>420</y>
-     <width>421</width>
-     <height>141</height>
+     <width>781</width>
+     <height>20</height>
     </rect>
+   </property>
+   <property name="text">
+    <string>等待加载bin文件</string>
    </property>
   </widget>
  </widget>

@@ -21,8 +21,14 @@ public:
 
 private slots:
     void on_openButton_clicked();
-
+    void onSerialDataReceived();
     void on_refreshButton_clicked();
+
+    void on_eraseButton_clicked();
+
+    void on_addbinButton_clicked();
+
+    void on_writetoflashButton_clicked();
 
 private:
     Ui::HK_Burn_Flash_Tool *ui;
