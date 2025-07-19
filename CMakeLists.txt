@@ -17,6 +17,8 @@ set(PROJECT_SOURCES
     hk_burn_flash_tool.cpp
     hk_burn_flash_tool.h
     hk_burn_flash_tool.ui
+    HK_Protocol.cpp
+    HK_Protocol.h
 )
 
 if(${QT_VERSION_MAJOR} GREATER_EQUAL 6)
