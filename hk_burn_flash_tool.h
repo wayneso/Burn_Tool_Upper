@@ -33,5 +33,6 @@ private slots:
 private:
     Ui::HK_Burn_Flash_Tool *ui;
     QSerialPort serial;
+    bool writeAckReceived = false;
 };
 #endif // HK_BURN_FLASH_TOOL_H
