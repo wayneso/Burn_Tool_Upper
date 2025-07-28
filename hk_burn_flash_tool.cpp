@@ -43,6 +43,8 @@ void HK_Burn_Flash_Tool::on_openButton_clicked()
     QString portName = ui->portComboBox->currentText();
     serial.setPortName(portName);
     serial.setBaudRate(QSerialPort::Baud115200);
+    // serial.setBaudRate(230400);
+
     serial.setDataBits(QSerialPort::Data8);
     serial.setParity(QSerialPort::NoParity);
     serial.setStopBits(QSerialPort::OneStop);
@@ -98,7 +100,7 @@ void HK_Burn_Flash_Tool::onSerialDataReceived()
 void HK_Burn_Flash_Tool::on_addbinButton_clicked()
 {
     binData.clear();
-
+    ui->progressBar->setValue(static_cast<int>(0));
     QString fileName = QFileDialog::getOpenFileName(this,
                                                     tr("选择Bin文件"),
                                                     QDir::homePath(),
@@ -118,7 +120,7 @@ void HK_Burn_Flash_Tool::on_addbinButton_clicked()
     binData = file.readAll();
     file.close();
 
-    ui->binstatusLabel->setText(QString("已加载：%1（%2字节）(共%3包数据)")
+    ui->binstatusLabel->setText(QString("已加载：%1（%2字节）(共%3个数据包)")
                                     .arg(QFileInfo(fileName).fileName())
                                     .arg(binData.size())
                                     .arg(binData.size() / DATA_SIZE));
@@ -146,21 +148,7 @@ void HK_Burn_Flash_Tool::on_eraseButton_clicked()
     uint32_t checksum = 0;
     uint8_t data[DATA_SIZE] = {0};
 
-    // 计算擦除的结束地址（假设flash擦除块大小为64KB）
-    const uint32_t eraseBlockSize = 65536; // 64KB擦除块大小
-    uint32_t endAddr = baseAddr + totalSize;
-
-    // 对齐到擦除块边界
-    if (endAddr % eraseBlockSize != 0) {
-        endAddr = ((endAddr / eraseBlockSize) + 1) * eraseBlockSize;
-    }
-
-    // 确保不超过flash最大地址
-    const uint32_t maxFlashAddr = 0xFFFFFF;
-    if (endAddr > maxFlashAddr) {
-        endAddr = maxFlashAddr;
-    }
-    endAddr = 0x100000;
+    uint32_t endAddr = 0x1F0000;
     // 准备擦除命令数组
     uint8_t addr[3] = {
         static_cast<uint8_t>((endAddr >> 16) & 0xFF),  // 地址高字节 (bits 23-16)
@@ -187,15 +175,20 @@ void HK_Burn_Flash_Tool::on_eraseButton_clicked()
     Erase_Chip_Array.append(Bin_Data.end);
     serial.write(Erase_Chip_Array);
 }
-
 void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
 {
+    ui->recvTextEdit->append("开始写入Bin文件...");
+    ui->recvTextEdit->append("留意下方写入进度条，写入过程中切勿操作!!!");
+    // 开始计时
+    QElapsedTimer totalTimer;
+    totalTimer.start();
+
     QByteArray Write_Chip_Array;
     QByteArray Finish_Chip_Array;
-    int totalSize = binData.size();                          // 获取 bin 文件数据总大小
-    int totalChunks = (totalSize + DATA_SIZE - 1) / DATA_SIZE;             // 总包数
-    uint32_t baseAddr = 0x000000;                            // Flash写入起始地址
-    const int timeout = 2000;                                // 串口通信超时时间（毫秒）
+    int totalSize = binData.size();
+    int totalChunks = (totalSize + DATA_SIZE - 1) / DATA_SIZE;
+    uint32_t baseAddr = 0x000000;
+    const int timeout = 2000;
 
     for (int chunkIndex = 0; chunkIndex < totalChunks; ++chunkIndex)
     {
@@ -204,18 +197,15 @@ void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
         int remainSize = totalSize - chunkIndex * DATA_SIZE;
         int currentChunkSize = remainSize > DATA_SIZE ? DATA_SIZE : remainSize;
 
-        // 计算地址
         uint8_t addr[3] = {
             static_cast<uint8_t>((currentAddr >> 16) & 0xFF),
             static_cast<uint8_t>((currentAddr >> 8) & 0xFF),
             static_cast<uint8_t>(currentAddr & 0xFF)
         };
 
-        // 拷贝数据块
         uint8_t data[DATA_SIZE] = {0};
         memcpy(data, binData.constData() + chunkIndex * DATA_SIZE, currentChunkSize);
 
-        // 计算校验和
         uint32_t checksum = Calc_Checksum(data, DATA_SIZE);
         uint8_t checksum_buf[4] = {
             static_cast<uint8_t>((checksum >> 24) & 0xFF),
@@ -224,7 +214,6 @@ void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
             static_cast<uint8_t>(checksum & 0xFF)
         };
 
-        // 初始化数据包结构体
         init_bin_data(&Bin_Data, SENT_BIN_DATA_ORDER, addr, data, checksum_buf);
         Write_Chip_Array.append(Bin_Data.header);
         Write_Chip_Array.append(Bin_Data.order);
@@ -246,12 +235,13 @@ void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
                 writeSuccess = true;
                 break;
             }
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 1000);  // 响应事件，让串口回调执行
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 1000);
         }
 
         if (writeSuccess)
         {
-            ui->recvTextEdit->append(QString("第 %1 包写入成功").arg(chunkIndex + 1));
+            double progress = ((chunkIndex + 1.0) / totalChunks) * 100.0;
+            ui->progressBar->setValue(static_cast<int>(progress));
         }
         else
         {
@@ -260,33 +250,36 @@ void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
         }
     }
 
+    // 写入成功后提示
     QMessageBox::information(this, "完成", "所有数据已成功写入 Flash！");
 
+    // ✅ 获取耗时（单位：秒）
+    qint64 elapsed_ms = totalTimer.elapsed();
+    double elapsed_seconds = elapsed_ms / 1000.0;
+    ui->recvTextEdit->append(QString("总耗时：%1 秒").arg(elapsed_seconds, 0, 'f', 2));  // 保留 2 位小数
 
-    // 计算擦除的结束地址（假设flash擦除块大小为64KB）
-    const uint32_t eraseBlockSize = 65536; // 64KB擦除块大小
+    // ======================== 后续发送 FINISH 包逻辑不变 ========================
+
+    const uint32_t eraseBlockSize = 65536;
     uint32_t endAddr = baseAddr + totalSize;
 
-    // 对齐到擦除块边界
-    if (endAddr % eraseBlockSize != 0) {
+    if (endAddr % eraseBlockSize != 0)
         endAddr = ((endAddr / eraseBlockSize) + 1) * eraseBlockSize;
-    }
 
-    // 确保不超过flash最大地址
     const uint32_t maxFlashAddr = 0xFFFFFF;
-    if (endAddr > maxFlashAddr) {
+    if (endAddr > maxFlashAddr)
         endAddr = maxFlashAddr;
-    }
-    // 准备擦除命令数组
-    uint8_t addr[3] = {
-        static_cast<uint8_t>((endAddr >> 16) & 0xFF),  // 地址高字节 (bits 23-16)
-        static_cast<uint8_t>((endAddr >> 8) & 0xFF),   // 地址中字节 (bits 15-8)
-        static_cast<uint8_t>(endAddr & 0xFF)           // 地址低字节 (bits 7-0)
-    };
-    uint8_t data[DATA_SIZE] = {0};
 
+    uint8_t addr[3] = {
+        static_cast<uint8_t>((endAddr >> 16) & 0xFF),
+        static_cast<uint8_t>((endAddr >> 8) & 0xFF),
+        static_cast<uint8_t>(endAddr & 0xFF)
+    };
+
+    uint8_t data[DATA_SIZE] = {0};
     uint8_t checksum_buf[4] = {0};
     init_bin_data(&Bin_Data, FINISH_ORDER, addr, data, checksum_buf);
+
     Finish_Chip_Array.append(Bin_Data.header);
     Finish_Chip_Array.append(Bin_Data.order);
     Finish_Chip_Array.append(reinterpret_cast<const char*>(Bin_Data.addr), sizeof(Bin_Data.addr));
@@ -294,8 +287,9 @@ void HK_Burn_Flash_Tool::on_writetoflashButton_clicked()
     Finish_Chip_Array.append(reinterpret_cast<const char*>(Bin_Data.checksum), sizeof(Bin_Data.checksum));
     Finish_Chip_Array.append(Bin_Data.end);
     serial.write(Finish_Chip_Array);
-
 }
+
+
 
 
 
