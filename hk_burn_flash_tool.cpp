@@ -66,35 +66,74 @@ void HK_Burn_Flash_Tool::on_openButton_clicked()
     ui->recvTextEdit->append(receivedText);  // 假设有一个textEdit用于显示接收数据
 }
 
+// void HK_Burn_Flash_Tool::onSerialDataReceived()
+// {
+//     QByteArray data = serial.readAll();
+//     recvBuffer.append(data);
+
+//     // 先处理文本行（以换行符为分割），并显示到recvTextEdit
+//     while (true)
+//     {
+//         int index = recvBuffer.indexOf(QByteArray::fromHex("20010720"));
+//         if (index != -1)
+//         {
+//             writeAckReceived = true;
+//             // 移除这段信号，避免重复触发
+//             recvBuffer.remove(0, index + 2);
+//         }
+//         int newlineIndex = recvBuffer.indexOf('\n');
+//         if (newlineIndex == -1)
+//             break;  // 没有完整行，等待下一次接收
+
+//         QByteArray line = recvBuffer.left(newlineIndex + 1);
+//         recvBuffer.remove(0, newlineIndex + 1);
+
+//         QString text = QString::fromUtf8(line).trimmed();
+//         ui->recvTextEdit->append(text);
+//     }
+// }
 void HK_Burn_Flash_Tool::onSerialDataReceived()
 {
+    // 接收串口数据
     QByteArray data = serial.readAll();
-    recvBuffer.append(data);
+    if (!data.isEmpty())
+    {
+        // 将数据追加到缓冲区
+        recvBuffer.append(data);
 
-    // 先处理文本行（以换行符为分割），并显示到recvTextEdit
+        // 有新数据时才触发处理逻辑
+        processSerialBuffer();
+    }
+}
+
+void HK_Burn_Flash_Tool::processSerialBuffer()
+{
+    int index = recvBuffer.indexOf(QByteArray::fromHex("20010720"));
+    if (index != -1)
+    {
+        writeAckReceived = true;                         // 设置标志
+        recvBuffer.remove(0, index + 4);                 // 移除整个标志
+    }
+
+    // 按行处理数据（以换行符分割）
     while (true)
     {
-        int index = recvBuffer.indexOf(QByteArray::fromHex("20010720"));
-        if (index != -1)
-        {
-            writeAckReceived = true;
-            // 移除这段信号，避免重复触发
-            recvBuffer.remove(0, index + 2);
-        }
         int newlineIndex = recvBuffer.indexOf('\n');
         if (newlineIndex == -1)
-            break;  // 没有完整行，等待下一次接收
+            break;  // 没有完整一行，退出处理
 
+        // 提取当前完整一行（包含换行符）
         QByteArray line = recvBuffer.left(newlineIndex + 1);
         recvBuffer.remove(0, newlineIndex + 1);
 
+        // 转换为字符串并去除首尾空白
         QString text = QString::fromUtf8(line).trimmed();
-        ui->recvTextEdit->append(text);
-        // 接下来检测二进制确认信号 0x07 0x20
 
+        // 使用信号方式安全更新 UI（避免在非主线程中操作控件）
+        QMetaObject::invokeMethod(ui->recvTextEdit, [=]() {
+            ui->recvTextEdit->append(text);
+        }, Qt::QueuedConnection);
     }
-
-
 }
 
 void HK_Burn_Flash_Tool::on_addbinButton_clicked()

@@ -22,6 +22,8 @@ public:
 private slots:
     void on_openButton_clicked();
     void onSerialDataReceived();
+    void processSerialBuffer();
+
     void on_refreshButton_clicked();
 
     void on_eraseButton_clicked();
