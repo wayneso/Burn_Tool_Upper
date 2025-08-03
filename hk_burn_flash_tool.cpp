@@ -42,9 +42,9 @@ void HK_Burn_Flash_Tool::on_openButton_clicked()
 
     QString portName = ui->portComboBox->currentText();
     serial.setPortName(portName);
-    serial.setBaudRate(QSerialPort::Baud115200);
+    // serial.setBaudRate(QSerialPort::Baud115200);
     // serial.setBaudRate(230400);
-
+    serial.setBaudRate(2000000);
     serial.setDataBits(QSerialPort::Data8);
     serial.setParity(QSerialPort::NoParity);
     serial.setStopBits(QSerialPort::OneStop);

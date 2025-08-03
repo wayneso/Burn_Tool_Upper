@@ -6,7 +6,7 @@
 #define Bin_Data_header             0x11
 #define Bin_Data_end                0x21
 
-#define DATA_SIZE                   1024//8192//4096
+#define DATA_SIZE                   4096//8192//4096
 #define FLASH_START_ADDR            0x000000
 
 typedef struct {
